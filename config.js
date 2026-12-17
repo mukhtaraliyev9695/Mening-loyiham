@@ -1,16 +1,10 @@
-// Firebase sozlamalari.
-// Firebase konsolida: Project settings → General → Your apps → Web app → "firebaseConfig"
-// qiymatlarini shu yerga qo'ying. databaseURL bo'lishi shart.
-window.FIREBASE_CONFIG = null;
-
-/* Namuna ko'rinishi:
+// Firebase sozlamalari (loyiha: viktorina-8b61c)
 window.FIREBASE_CONFIG = {
-  apiKey: "AIza...",
-  authDomain: "loyiha.firebaseapp.com",
-  databaseURL: "https://loyiha-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "loyiha",
-  storageBucket: "loyiha.appspot.com",
-  messagingSenderId: "123",
-  appId: "1:123:web:abc"
+  apiKey: "AIzaSyB2z_yqW3LnekVf_JCFTfHVxgLmwfEKonI",
+  authDomain: "viktorina-8b61c.firebaseapp.com",
+  databaseURL: "https://viktorina-8b61c-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "viktorina-8b61c",
+  storageBucket: "viktorina-8b61c.firebasestorage.app",
+  messagingSenderId: "959864467422",
+  appId: "1:959864467422:web:3f38b87416e3cc40abf74f"
 };
-*/
