@@ -1,0 +1,29 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "games": {
+      "$pin": {
+        ".read": true,
+        ".validate": "$pin.length === 6",
+        "meta": { ".write": true },
+        "cur": { ".write": true },
+        "players": {
+          "$pid": {
+            ".write": true,
+            "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 30" },
+            "score": { ".validate": "newData.isNumber()" }
+          }
+        },
+        "answers": {
+          "$q": {
+            "$pid": {
+              ".write": "!data.exists() && root.child('games/' + $pin + '/players/' + $pid).exists()",
+              ".validate": "newData.child('a').isNumber() && newData.child('t').val() === now"
+            }
+          }
+        }
+      }
+    }
+  }
+}

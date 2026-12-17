@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Viktorina — kirish</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.center{min-height:calc(100vh - 70px);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:14px;padding:20px}
+.joinbox{width:min(360px,100%);display:grid;gap:12px}
+.joinbox input{text-align:center;font-weight:900;font-size:22px}
+.res{border-radius:24px;padding:28px 20px;width:min(420px,100%)}
+.res.good{background:var(--ok);color:#05230f}.res.wrong{background:var(--bad);color:#2b0507}.res.none{background:var(--panel)}
+#sOpts .opt{min-height:clamp(110px,26vh,200px)}
+.qtext{font-size:clamp(19px,4.6vw,28px);font-weight:900;margin:6px 0 10px}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="logo">Viktorina <b>●</b></div>
+  <div class="mute small" id="hdr"></div>
+</header>
+
+<main>
+<section class="view center" id="vNo" hidden>
+  <h2>Viktorina hali sozlanmagan</h2>
+  <p class="mute">O'qituvchingizga ayting.</p>
+</section>
+
+<section class="view center" id="vPin" hidden>
+  <h1>O'yinga kirish</h1>
+  <form class="joinbox" id="fPin">
+    <input id="iPin" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="PIN kod" aria-label="PIN kod">
+    <button class="pri" type="submit">Kirish</button>
+    <p class="bad" id="ePin" role="alert"></p>
+  </form>
+</section>
+
+<section class="view center" id="vName" hidden>
+  <h1>Ismingiz</h1>
+  <p class="mute" id="nTitle"></p>
+  <form class="joinbox" id="fName">
+    <input id="iName" autocomplete="off" maxlength="24" placeholder="Ism va familiya" aria-label="Ism">
+    <button class="pri" type="submit">Tayyor!</button>
+    <p class="bad" id="eName" role="alert"></p>
+  </form>
+</section>
+
+<section class="view center" id="vWait" hidden>
+  <div class="big" aria-hidden="true">✓</div>
+  <h2 id="wHead">Siz kirdingiz!</h2>
+  <p class="mute" id="wText">Ismingizni ekranda ko'rishingiz kerak. O'qituvchi boshlashini kuting.</p>
+</section>
+
+<section class="view" id="vAsk" hidden>
+  <div class="wrap" style="padding-top:12px">
+    <div class="row" style="justify-content:space-between"><span class="mute" id="aNum"></span><b id="aLeft"></b></div>
+    <div class="timer" style="margin-top:6px"><i id="aBar"></i></div>
+    <p class="qtext" id="aText"></p>
+    <div class="grid4" id="sOpts"></div>
+  </div>
+</section>
+
+<section class="view center" id="vSent" hidden>
+  <div class="big" aria-hidden="true">⏳</div>
+  <h2>Javob yuborildi</h2>
+  <p class="mute">Boshqalarni kutamiz…</p>
+</section>
+
+<section class="view center" id="vRes" hidden>
+  <div class="res" id="rBox">
+    <h1 id="rHead"></h1>
+    <div style="font-size:28px;font-weight:900" id="rPts"></div>
+  </div>
+  <p style="font-size:20px;font-weight:800" id="rPlace"></p>
+</section>
+
+<section class="view center" id="vEnd" hidden>
+  <p class="mute">Yakuniy natija</p>
+  <div class="big" id="fPlace"></div>
+  <h2 id="fText"></h2>
+  <p class="mute" id="fScore"></p>
+  <button class="ghost" id="bAgain">Boshqa o'yinga kirish</button>
+</section>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+{
+const S = { pin: null, pid: null, name: '', meta: null, cur: null, me: null, sentFor: -1, joined: false };
+let tick = null;
+const online = initFB();
+
+function store(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+
+$('fPin').addEventListener('submit', async e => {
+  e.preventDefault();
+  const pin = $('iPin').value.replace(/\D/g, '');
+  $('ePin').textContent = '';
+  if (pin.length !== 6) { $('ePin').textContent = 'PIN 6 ta raqamdan iborat.'; return; }
+  await openPin(pin);
+});
+async function openPin(pin) {
+  let m;
+  try { m = (await db.ref('games/' + pin + '/meta').get()).val(); }
+  catch (e) { $('ePin').textContent = 'Ulanib bo\'lmadi. Internetni tekshiring.'; showView('vPin'); return; }
+  if (!m) { $('ePin').textContent = 'Bunday o\'yin topilmadi.'; showView('vPin'); return; }
+  if (m.state === 'end') { $('ePin').textContent = 'Bu o\'yin tugagan.'; showView('vPin'); return; }
+  S.pin = pin;
+  // oldin kirganmi?
+  const saved = read('kq_' + pin);
+  if (saved && saved.pid) {
+    const p = (await db.ref(`games/${pin}/players/${saved.pid}`).get()).val();
+    if (p && p.name) { S.pid = saved.pid; S.name = p.name; return enter(); }
+  }
+  $('nTitle').textContent = m.title || '';
+  showView('vName'); $('iName').focus();
+}
+$('fName').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('iName').value.trim().replace(/\s+/g, ' ');
+  $('eName').textContent = '';
+  if (name.length < 2) { $('eName').textContent = 'Ismingizni yozing.'; return; }
+  const ps = (await db.ref(`games/${S.pin}/players`).get()).val() || {};
+  if (Object.values(ps).some(p => p && String(p.name).toLowerCase() === name.toLowerCase())) {
+    $('eName').textContent = 'Bu ism band. Familiyangizni ham qo\'shing.'; return;
+  }
+  const ref = db.ref(`games/${S.pin}/players`).push();
+  try { await ref.set({ name, score: 0, joined: TS() }); }
+  catch (er) { $('eName').textContent = 'Kirib bo\'lmadi. Qayta urinib ko\'ring.'; return; }
+  S.pid = ref.key; S.name = name;
+  store('kq_' + S.pin, { pid: S.pid });
+  enter();
+});
+
+function enter() {
+  S.joined = true;
+  $('hdr').textContent = S.name;
+  const g = db.ref('games/' + S.pin);
+  g.child('meta').on('value', s => { S.meta = s.val(); render(); });
+  g.child('cur').on('value', s => { S.cur = s.val(); render(); });
+  g.child('players/' + S.pid).on('value', s => {
+    const v = s.val();
+    if (!v && S.joined) { kicked(); return; }
+    S.me = v; render();
+  });
+}
+function kicked() {
+  S.joined = false; db.ref('games/' + S.pin).off();
+  ['meta', 'cur', 'players/' + S.pid].forEach(p => db.ref(`games/${S.pin}/${p}`).off());
+  store('kq_' + S.pin, null);
+  $('ePin').textContent = 'Siz o\'yindan chiqarildingiz.';
+  $('hdr').textContent = ''; showView('vPin');
+}
+
+let lastKey = '';
+async function render() {
+  const m = S.meta, c = S.cur;
+  if (!m || !S.me) return;
+  const key = m.state + ':' + m.qi + ':' + (c ? c.i + ':' + c.start : '-') + ':' + (S.sentFor === m.qi);
+  if (key === lastKey && m.state !== 'reveal') return;
+  lastKey = key;
+  clearInterval(tick);
+  if (m.state === 'lobby') {
+    $('wHead').textContent = 'Siz kirdingiz!';
+    $('wText').textContent = 'Ismingizni ekranda ko\'rishingiz kerak. O\'qituvchi boshlashini kuting.';
+    showView('vWait');
+  } else if (m.state === 'question' && c && c.i === m.qi) {
+    if (S.sentFor === c.i) { showView('vSent'); return; }
+    // sahifa yangilangan bo'lsa, oldin javob berganmi?
+    const had = (await db.ref(`games/${S.pin}/answers/${c.i}/${S.pid}`).get()).exists();
+    if (had) { S.sentFor = c.i; lastKey = ''; showView('vSent'); return; }
+    $('aNum').textContent = `${c.i + 1} / ${m.total}-savol`;
+    $('aText').textContent = c.text;
+    $('sOpts').innerHTML = c.options.map((o, oi) => `<button class="opt" data-a="${oi}" style="background:${COLORS[oi]}">${SHAPES[oi]}<span></span></button>`).join('');
+    $('sOpts').querySelectorAll('.opt span').forEach((sp, oi) => { sp.textContent = c.options[oi]; });
+    showView('vAsk');
+    const t = () => {
+      const left = c.start + c.time * 1000 - now();
+      $('aLeft').textContent = Math.max(0, Math.ceil(left / 1000)) + ' s';
+      $('aBar').style.width = Math.max(0, Math.min(100, left / (c.time * 10))) + '%';
+      if (left <= 0) { clearInterval(tick); $('sOpts').querySelectorAll('button').forEach(b => b.disabled = true); $('aLeft').textContent = 'Vaqt tugadi'; }
+    };
+    tick = setInterval(t, 200); t();
+  } else if (m.state === 'reveal' || m.state === 'board') {
+    const me = S.me, answered = S.sentFor === m.qi || me.answered;
+    $('rBox').className = 'res ' + (me.lastOk ? 'good' : answered ? 'wrong' : 'none');
+    $('rHead').textContent = me.lastOk ? 'To\'g\'ri!' : answered ? 'Noto\'g\'ri' : 'Javob bermadingiz';
+    $('rPts').textContent = me.lastOk ? '+' + (me.last || 0) + ' ball' : 'Jami: ' + (me.score || 0) + ' ball';
+    $('rPlace').textContent = '';
+    showView('vRes');
+    const place = await myPlace();
+    if (place) $('rPlace').textContent = `Siz ${place.k}-o'rindasiz (${place.n} kishidan) · ${me.score || 0} ball`;
+  } else if (m.state === 'end') {
+    const place = await myPlace();
+    $('fPlace').textContent = place ? place.k + '-o\'rin' : '';
+    $('fText').textContent = place && place.k <= 3 ? 'Ajoyib natija!' : 'Rahmat, yaxshi o\'ynadingiz!';
+    $('fScore').textContent = `${S.me.score || 0} ball · ${S.me.right || 0} / ${m.total} to'g'ri javob`;
+    showView('vEnd');
+    store('kq_' + S.pin, null);
+  }
+}
+async function myPlace() {
+  try {
+    const list = rankList((await db.ref(`games/${S.pin}/players`).get()).val());
+    const k = list.findIndex(p => p.id === S.pid);
+    return k < 0 ? null : { k: k + 1, n: list.length };
+  } catch (e) { return null; }
+}
+$('sOpts').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-a]'); if (!b || b.disabled) return;
+  const c = S.cur; if (!c || S.sentFor === c.i) return;
+  S.sentFor = c.i; clearInterval(tick); lastKey = '';
+  showView('vSent');
+  try { await db.ref(`games/${S.pin}/answers/${c.i}/${S.pid}`).set({ a: +b.dataset.a, t: TS() }); }
+  catch (er) { /* allaqachon javob bergan yoki vaqt tugagan */ }
+});
+$('bAgain').onclick = () => { location.href = location.pathname; };
+
+if (!online) showView('vNo');
+else {
+  const p = new URLSearchParams(location.search).get('pin');
+  if (p && /^\d{6}$/.test(p)) { $('iPin').value = p; showView('vPin'); openPin(p); }
+  else { showView('vPin'); }
+}
+}
+</script>
+</body>
+</html>

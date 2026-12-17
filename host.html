@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Viktorina — o'qituvchi</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="logo">Viktorina <b>●</b> <span class="mute small">o'qituvchi</span></div>
+  <div class="row">
+    <button class="ghost" id="bSound" aria-pressed="true">🔔 Ovoz: yoqilgan</button>
+    <button class="ghost" id="bNotify">Bildirishnomalar</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section class="view" id="vSetup" hidden>
+  <h1>Firebase hali ulanmagan</h1>
+  <p>O'quvchilar javoblari sizga yetib kelishi uchun <code>config.js</code> fayliga Firebase sozlamalarini qo'yish kerak. Claude'ga Firebase'dagi <b>firebaseConfig</b> qiymatlarini yuboring, u o'zi qo'yib beradi.</p>
+  <p class="mute">Hozircha testlarni tuzishingiz mumkin, ular shu brauzerda saqlanadi.</p>
+  <button class="pri" id="bSetupGo">Testlarni tuzish</button>
+</section>
+
+<section class="view" id="vList" hidden>
+  <div class="row" style="justify-content:space-between">
+    <h1>Mening testlarim</h1>
+    <div class="row">
+      <button class="ghost" id="bImport">Import</button>
+      <button class="pri" id="bNew">+ Yangi test</button>
+    </div>
+  </div>
+  <p class="mute">Testni tanlang va "Boshlash"ni bosing. O'quvchilar telefonda PIN kod bilan kiradi.</p>
+  <div id="list" style="display:grid;gap:12px"></div>
+  <div id="importBox" class="card" hidden style="margin-top:16px">
+    <h3>Testni import qilish</h3>
+    <p class="small mute">Avval "Eksport" orqali nusxalangan matnni shu yerga qo'ying.</p>
+    <textarea id="importText" rows="6"></textarea>
+    <div class="row" style="margin-top:10px"><button class="pri" id="bImportDo">Qo'shish</button><button class="ghost" id="bImportX">Bekor qilish</button></div>
+  </div>
+</section>
+
+<section class="view" id="vEdit" hidden>
+  <div class="row" style="justify-content:space-between">
+    <h2>Testni tahrirlash</h2>
+    <div class="row"><button class="ghost" id="bEditX">Bekor qilish</button><button class="pri" id="bEditSave">Saqlash</button></div>
+  </div>
+  <label class="small mute" for="eTitle">Test nomi</label>
+  <input id="eTitle" placeholder="Masalan: 3-mavzu bo'yicha test" maxlength="80">
+  <div id="eQs" style="display:grid;gap:14px;margin-top:16px"></div>
+  <button id="bAddQ" style="margin-top:14px;width:100%">+ Savol qo'shish</button>
+  <p id="eErr" class="bad" role="alert"></p>
+</section>
+
+<section class="view" id="vLobby" hidden>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;align-items:center">
+    <div>
+      <p class="mute" style="margin:0">Telefonda shu manzilni oching:</p>
+      <p style="font-weight:900;font-size:20px;margin:.2em 0 1em;overflow-wrap:anywhere" id="joinUrl"></p>
+      <p class="mute" style="margin:0">PIN kod:</p>
+      <div class="pin" id="lPin"></div>
+      <p id="lTitle" style="font-weight:800;font-size:20px"></p>
+    </div>
+    <div id="qr" style="background:#fff;padding:14px;border-radius:16px;justify-self:center"></div>
+  </div>
+  <div class="row" style="justify-content:space-between;margin:20px 0 10px">
+    <h2 style="margin:0"><span id="lCount">0</span> o'quvchi kirdi</h2>
+    <div class="row"><button class="ghost" id="bLobbyX">Bekor qilish</button><button class="pri" id="bStart" disabled>Boshlash ▶</button></div>
+  </div>
+  <div class="chips" id="lPlayers"></div>
+</section>
+
+<section class="view" id="vQ" hidden>
+  <div class="row" style="justify-content:space-between">
+    <span class="mute" id="qNum"></span>
+    <span class="mute">PIN: <b id="qPin"></b></span>
+  </div>
+  <h2 id="qText" style="margin-top:8px"></h2>
+  <div class="timer"><i id="qBar"></i></div>
+  <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px;margin-top:16px" id="qGrid">
+    <div>
+      <div class="row" style="gap:24px;margin-bottom:14px">
+        <div><div class="big" id="qLeft">0</div><div class="mute small">soniya</div></div>
+        <div><div class="big" id="qAns">0</div><div class="mute small">javob berdi</div></div>
+        <button class="pri" id="bSkip" style="margin-left:auto">Vaqtni tugatish</button>
+      </div>
+      <div class="grid4" id="qOpts"></div>
+    </div>
+    <div class="card"><h3>Javoblar</h3><ul class="feed" id="feed"></ul></div>
+  </div>
+</section>
+
+<section class="view" id="vReveal" hidden>
+  <span class="mute" id="rNum"></span>
+  <h2 id="rText"></h2>
+  <div class="bars" id="rBars" style="margin:20px 0"></div>
+  <div class="grid4" id="rOpts"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:18px"><button class="pri" id="bBoard">Reyting ▶</button></div>
+</section>
+
+<section class="view" id="vBoard" hidden>
+  <h1>Reyting</h1>
+  <ol class="lb" id="bList"></ol>
+  <div class="row" style="justify-content:flex-end;margin-top:18px"><button class="pri" id="bNext">Keyingi savol ▶</button></div>
+</section>
+
+<section class="view" id="vEnd" hidden>
+  <h1 id="eHead">Natijalar</h1>
+  <div class="podium" id="podium" style="margin:20px 0 26px"></div>
+  <div class="row" style="margin-bottom:12px">
+    <button class="pri" id="bCsv">Natijani yuklab olish (CSV)</button>
+    <button id="bCopy">Nusxalash</button>
+    <button class="ghost" id="bHome">Testlarga qaytish</button>
+  </div>
+  <div class="scroll card"><table id="eTable"></table></div>
+</section>
+
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+{
+const LS = 'kq_quizzes';
+const SAMPLE = { id: 'namuna', title: 'Namuna test (o\'chirib tashlashingiz mumkin)', questions: [
+  { text: 'O\'zbekistonning poytaxti qaysi shahar?', options: ['Samarqand', 'Toshkent', 'Buxoro', 'Xiva'], correct: 1, time: 20 },
+  { text: '7 × 8 nechaga teng?', options: ['54', '56', '64', '48'], correct: 1, time: 20 },
+  { text: 'Quyosh sistemasidagi eng katta sayyora?', options: ['Yer', 'Mars', 'Yupiter', 'Saturn'], correct: 2, time: 20 }
+]};
+
+let quizzes = loadQ();
+let editing = null;
+let G = null;
+let sound = true, audio = null;
+const online = initFB();
+
+function loadQ() {
+  try { const q = JSON.parse(localStorage.getItem(LS)); if (Array.isArray(q)) return q; } catch (e) {}
+  return [SAMPLE];
+}
+function saveQ() { try { localStorage.setItem(LS, JSON.stringify(quizzes)); } catch (e) {} }
+function toast(t) {
+  const d = document.createElement('div'); d.className = 'toast'; d.textContent = t;
+  document.body.appendChild(d); setTimeout(() => d.remove(), 2600);
+}
+
+/* ---------- ro'yxat ---------- */
+function renderList() {
+  $('list').innerHTML = quizzes.length ? quizzes.map((q, i) => `
+    <div class="card row" style="justify-content:space-between">
+      <div><div style="font-weight:900;font-size:20px">${esc(q.title)}</div>
+      <div class="mute small">${q.questions.length} ta savol</div></div>
+      <div class="row">
+        <button data-act="exp" data-i="${i}" class="ghost">Eksport</button>
+        <button data-act="del" data-i="${i}" class="ghost">O'chirish</button>
+        <button data-act="edit" data-i="${i}">Tahrirlash</button>
+        <button data-act="play" data-i="${i}" class="pri" ${q.questions.length ? '' : 'disabled'}>Boshlash ▶</button>
+      </div>
+    </div>`).join('') : '<p class="mute">Hali test yo\'q. "+ Yangi test" tugmasini bosing.</p>';
+}
+$('list').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const i = +b.dataset.i, q = quizzes[i];
+  if (b.dataset.act === 'edit') openEditor(i);
+  if (b.dataset.act === 'del') {
+    if (b.dataset.sure) { quizzes.splice(i, 1); saveQ(); renderList(); }
+    else { b.dataset.sure = 1; b.textContent = 'Rostdanmi?'; b.classList.add('pri'); }
+  }
+  if (b.dataset.act === 'exp') {
+    try { await navigator.clipboard.writeText(JSON.stringify(q)); toast('Nusxalandi'); } catch (er) { toast('Nusxalab bo\'lmadi'); }
+  }
+  if (b.dataset.act === 'play') {
+    if (!online) { toast('Avval Firebase ulanishi kerak'); return; }
+    unlockAudio(); createGame(q);
+  }
+});
+$('bNew').onclick = () => openEditor(-1);
+$('bImport').onclick = () => { $('importBox').hidden = false; $('importText').focus(); };
+$('bImportX').onclick = () => { $('importBox').hidden = true; };
+$('bImportDo').onclick = () => {
+  try {
+    const q = JSON.parse($('importText').value);
+    if (!q || !Array.isArray(q.questions)) throw 0;
+    q.id = 'q' + Date.now(); quizzes.push(q); saveQ(); renderList();
+    $('importBox').hidden = true; $('importText').value = ''; toast('Test qo\'shildi');
+  } catch (e) { toast('Matn noto\'g\'ri'); }
+};
+$('bSetupGo').onclick = () => { renderList(); showView('vList'); };
+
+/* ---------- muharrir ---------- */
+function openEditor(i) {
+  editing = i >= 0 ? JSON.parse(JSON.stringify(quizzes[i])) : { id: 'q' + Date.now(), title: '', questions: [] };
+  editing._i = i;
+  editing.questions.forEach(q => { while (q.options.length < 4) q.options.push(''); });
+  if (!editing.questions.length) addQ();
+  $('eTitle').value = editing.title; $('eErr').textContent = '';
+  renderEditor(); showView('vEdit');
+}
+function addQ() { editing.questions.push({ text: '', options: ['', '', '', ''], correct: 0, time: 20 }); }
+function renderEditor() {
+  $('eQs').innerHTML = editing.questions.map((q, qi) => `
+    <div class="card qedit">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <b>${qi + 1}-savol</b>
+        <div class="row">
+          <select data-q="${qi}" data-f="time" aria-label="Vaqt" style="width:auto">
+            ${[10, 20, 30, 60, 90].map(t => `<option value="${t}" ${q.time == t ? 'selected' : ''}>${t} soniya</option>`).join('')}
+          </select>
+          <button class="ghost" data-q="${qi}" data-act="up" aria-label="Yuqoriga" ${qi ? '' : 'disabled'}>↑</button>
+          <button class="ghost" data-q="${qi}" data-act="rm">O'chirish</button>
+        </div>
+      </div>
+      <textarea data-q="${qi}" data-f="text" placeholder="Savol matni" maxlength="300">${esc(q.text)}</textarea>
+      <div class="grid4" style="margin-top:10px">
+        ${q.options.map((o, oi) => `
+          <div class="oedit">
+            <label style="background:${COLORS[oi]}" title="To'g'ri javob">
+              <input type="radio" name="c${qi}" data-q="${qi}" data-f="correct" value="${oi}" ${q.correct === oi ? 'checked' : ''}>${LETTERS[oi]}
+            </label>
+            <input data-q="${qi}" data-o="${oi}" value="${esc(o)}" placeholder="${oi < 2 ? 'Javob (majburiy)' : 'Javob (ixtiyoriy)'}" maxlength="120">
+          </div>`).join('')}
+      </div>
+      <p class="small mute" style="margin:8px 0 0">Rangli katakdagi doirachani belgilab to'g'ri javobni tanlang.</p>
+    </div>`).join('');
+}
+$('eQs').addEventListener('input', e => {
+  const t = e.target, q = editing.questions[+t.dataset.q]; if (!q) return;
+  if (t.dataset.o !== undefined) q.options[+t.dataset.o] = t.value;
+  else if (t.dataset.f === 'text') q.text = t.value;
+  else if (t.dataset.f === 'correct') q.correct = +t.value;
+  else if (t.dataset.f === 'time') q.time = +t.value;
+});
+$('eQs').addEventListener('change', e => {
+  const t = e.target, q = editing.questions[+t.dataset.q]; if (!q) return;
+  if (t.dataset.f === 'correct') q.correct = +t.value;
+  if (t.dataset.f === 'time') q.time = +t.value;
+});
+$('eQs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const qi = +b.dataset.q;
+  if (b.dataset.act === 'rm') editing.questions.splice(qi, 1);
+  if (b.dataset.act === 'up' && qi > 0) { const a = editing.questions; [a[qi - 1], a[qi]] = [a[qi], a[qi - 1]]; }
+  renderEditor();
+});
+$('bAddQ').onclick = () => { addQ(); renderEditor(); const c = $('eQs').lastElementChild; c && c.querySelector('textarea').focus(); };
+$('bEditX').onclick = () => { renderList(); showView('vList'); };
+$('bEditSave').onclick = () => {
+  const title = $('eTitle').value.trim();
+  if (!title) { $('eErr').textContent = 'Test nomini yozing.'; return; }
+  if (!editing.questions.length) { $('eErr').textContent = 'Kamida bitta savol qo\'shing.'; return; }
+  const out = [];
+  for (let i = 0; i < editing.questions.length; i++) {
+    const q = editing.questions[i];
+    if (!q.text.trim()) { $('eErr').textContent = `${i + 1}-savol matni bo'sh.`; return; }
+    if (!String(q.options[q.correct] || '').trim()) { $('eErr').textContent = `${i + 1}-savolda to'g'ri javob bo'sh katakka belgilangan.`; return; }
+    const opts = [], map = {};
+    q.options.forEach((o, oi) => { if (String(o).trim()) { map[oi] = opts.length; opts.push(String(o).trim()); } });
+    if (opts.length < 2) { $('eErr').textContent = `${i + 1}-savolda kamida 2 ta javob bo'lsin.`; return; }
+    out.push({ text: q.text.trim(), options: opts, correct: map[q.correct], time: q.time || 20 });
+  }
+  const quiz = { id: editing.id, title, questions: out };
+  if (editing._i >= 0) quizzes[editing._i] = quiz; else quizzes.push(quiz);
+  saveQ(); renderList(); showView('vList'); toast('Saqlandi');
+};
+
+/* ---------- ovoz va bildirishnoma ---------- */
+function unlockAudio() {
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {}
+}
+function beep(ok) {
+  if (!sound || !audio) return;
+  try {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = ok ? 880 : 330; g.gain.value = 0.08;
+    o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.12);
+  } catch (e) {}
+}
+function notify(text) {
+  try { if (document.hidden && window.Notification && Notification.permission === 'granted') new Notification('Viktorina', { body: text, tag: 'kq' }); } catch (e) {}
+}
+$('bSound').onclick = () => {
+  sound = !sound; unlockAudio();
+  $('bSound').textContent = sound ? '🔔 Ovoz: yoqilgan' : '🔕 Ovoz: o\'chirilgan';
+  $('bSound').setAttribute('aria-pressed', sound);
+};
+$('bNotify').onclick = async () => {
+  if (!window.Notification) { toast('Bu brauzer bildirishnomani qo\'llamaydi'); return; }
+  const p = await Notification.requestPermission();
+  toast(p === 'granted' ? 'Boshqa oynada bo\'lsangiz ham xabar keladi' : 'Ruxsat berilmadi');
+};
+
+/* ---------- o'yin ---------- */
+async function createGame(quiz) {
+  let pin;
+  for (let k = 0; k < 15; k++) {
+    pin = String(Math.floor(100000 + Math.random() * 900000));
+    const s = await db.ref('games/' + pin + '/meta').get();
+    if (!s.exists()) break;
+  }
+  G = { pin, quiz, qi: -1, players: {}, answers: {}, history: [], ref: db.ref('games/' + pin) };
+  await G.ref.child('meta').set({ title: quiz.title, state: 'lobby', qi: -1, total: quiz.questions.length, created: TS() });
+  G.pRef = G.ref.child('players');
+  G.pRef.on('value', s => { G.players = s.val() || {}; renderLobby(); if (G.qi >= 0 && !G.revealed) updateCount(); });
+  const url = new URL('index.html?pin=' + pin, location.href).href;
+  $('joinUrl').textContent = new URL('index.html', location.href).href.replace(/^https?:\/\//, '');
+  $('lPin').textContent = pin.slice(0, 3) + ' ' + pin.slice(3);
+  $('lTitle').textContent = quiz.title;
+  $('qr').innerHTML = '';
+  try { new QRCode($('qr'), { text: url, width: 190, height: 190 }); } catch (e) { $('qr').hidden = true; }
+  renderLobby(); showView('vLobby');
+}
+function renderLobby() {
+  if (!G || G.qi >= 0) return;
+  const list = rankList(G.players);
+  $('lCount').textContent = list.length;
+  $('bStart').disabled = !list.length;
+  $('lPlayers').innerHTML = list.map(p => `<span class="chip">${esc(p.name)}<button data-kick="${esc(p.id)}" aria-label="Chiqarish">✕</button></span>`).join('');
+}
+$('lPlayers').addEventListener('click', e => {
+  const b = e.target.closest('[data-kick]'); if (b) G.pRef.child(b.dataset.kick).remove();
+});
+$('bLobbyX').onclick = async () => { await endCleanup(true); renderList(); showView('vList'); };
+$('bStart').onclick = () => { unlockAudio(); startQ(0); };
+
+async function startQ(i) {
+  const q = G.quiz.questions[i];
+  G.qi = i; G.answers = {}; G.revealed = false; G.start = null;
+  await G.ref.update({
+    cur: { i, text: q.text, options: q.options, time: q.time, start: TS() },
+    'meta/state': 'question', 'meta/qi': i
+  });
+  G.start = (await G.ref.child('cur/start').get()).val();
+  $('qNum').textContent = `${i + 1} / ${G.quiz.questions.length}-savol`;
+  $('qPin').textContent = G.pin;
+  $('qText').textContent = q.text;
+  $('qOpts').innerHTML = q.options.map((o, oi) => `<div class="opt" style="background:${COLORS[oi]}">${SHAPES[oi]}<span>${esc(o)}</span></div>`).join('');
+  $('feed').innerHTML = ''; updateCount();
+  showView('vQ');
+  if (G.ansRef) G.ansRef.off();
+  G.ansRef = G.ref.child('answers/' + i);
+  G.ansRef.on('child_added', s => onAnswer(s.key, s.val()));
+  clearInterval(G.tick);
+  G.tick = setInterval(tick, 200); tick();
+}
+function tick() {
+  if (!G || G.revealed || G.start == null) return;
+  const q = G.quiz.questions[G.qi];
+  const left = G.start + q.time * 1000 - now();
+  $('qLeft').textContent = Math.max(0, Math.ceil(left / 1000));
+  $('qBar').style.width = Math.max(0, Math.min(100, left / (q.time * 10))) + '%';
+  if (left <= 0) reveal();
+}
+function updateCount() {
+  const n = Object.keys(G.answers).length, total = rankList(G.players).length;
+  $('qAns').textContent = total ? `${n}/${total}` : n;
+  if (total && n >= total && !G.revealed) setTimeout(reveal, 600);
+}
+function onAnswer(pid, v) {
+  if (!G || G.revealed || G.answers[pid] || !v) return;
+  const q = G.quiz.questions[G.qi];
+  const el = (v.t || now()) - G.start;
+  if (el > q.time * 1000 + 1500) return;
+  const ok = v.a === q.correct;
+  const pts = ok ? points(el, q.time) : 0;
+  G.answers[pid] = { a: v.a, el, ok, pts };
+  const name = (G.players[pid] && G.players[pid].name) || 'O\'quvchi';
+  const li = document.createElement('li');
+  li.innerHTML = `<span><b></b> <span class="mute small"></span></span><span class="${ok ? 'ok' : 'bad'}">${ok ? '✓ +' + pts : '✗ noto\'g\'ri'}</span>`;
+  li.querySelector('b').textContent = name;
+  li.querySelector('.mute').textContent = (el / 1000).toFixed(1) + ' s · ' + (LETTERS[v.a] || '?');
+  $('feed').prepend(li);
+  beep(ok); notify(`${name} javob berdi: ${ok ? 'to\'g\'ri' : 'noto\'g\'ri'}`);
+  updateCount();
+}
+$('bSkip').onclick = () => reveal();
+
+async function reveal() {
+  if (!G || G.revealed) return;
+  G.revealed = true; clearInterval(G.tick);
+  if (G.ansRef) G.ansRef.off();
+  const q = G.quiz.questions[G.qi];
+  const before = rankList(G.players);
+  const prevRank = {}; before.forEach((p, k) => prevRank[p.id] = k + 1);
+  const up = { 'meta/state': 'reveal', 'cur/correct': q.correct };
+  for (const p of before) {
+    const a = G.answers[p.id];
+    up[`players/${p.id}/score`] = (p.score || 0) + (a ? a.pts : 0);
+    up[`players/${p.id}/last`] = a ? a.pts : 0;
+    up[`players/${p.id}/lastOk`] = !!(a && a.ok);
+    up[`players/${p.id}/answered`] = !!a;
+    up[`players/${p.id}/right`] = (p.right || 0) + (a && a.ok ? 1 : 0);
+    up[`players/${p.id}/prevRank`] = prevRank[p.id];
+  }
+  G.history[G.qi] = { ...G.answers };
+  await G.ref.update(up);
+  // grafik
+  const counts = q.options.map((_, oi) => Object.values(G.answers).filter(a => a.a === oi).length);
+  const max = Math.max(1, ...counts);
+  $('rNum').textContent = `${G.qi + 1} / ${G.quiz.questions.length}-savol`;
+  $('rText').textContent = q.text;
+  $('rBars').style.gridTemplateColumns = `repeat(${q.options.length},minmax(0,1fr))`;
+  $('rBars').innerHTML = counts.map((c, oi) => `<div><span style="font-size:22px">${c}${oi === q.correct ? ' ✓' : ''}</span><span style="background:${COLORS[oi]};height:${Math.max(4, c / max * 100)}%"></span></div>`).join('');
+  $('rOpts').innerHTML = q.options.map((o, oi) => `<div class="opt ${oi === q.correct ? 'right' : 'dim'}" style="background:${COLORS[oi]}">${SHAPES[oi]}<span>${esc(o)}</span></div>`).join('');
+  $('bBoard').textContent = 'Reyting ▶';
+  showView('vReveal');
+}
+$('bBoard').onclick = async () => {
+  await G.ref.child('meta/state').set('board');
+  const list = rankList(G.players);
+  $('bList').innerHTML = list.slice(0, 7).map((p, k) => {
+    const mv = p.prevRank ? p.prevRank - (k + 1) : 0;
+    return `<li><span class="n"><span class="place">${k + 1}</span><span>${esc(p.name)}</span>${mv > 0 ? `<span class="ok small">▲${mv}</span>` : ''}</span><span>${p.score || 0} <span class="small ${p.last ? 'ok' : 'mute'}">+${p.last || 0}</span></span></li>`;
+  }).join('') || '<li>Hech kim yo\'q</li>';
+  const last = G.qi >= G.quiz.questions.length - 1;
+  $('bNext').textContent = last ? 'Yakuniy natijalar ▶' : 'Keyingi savol ▶';
+  showView('vBoard');
+};
+$('bNext').onclick = () => {
+  if (G.qi >= G.quiz.questions.length - 1) finish(); else startQ(G.qi + 1);
+};
+
+async function finish() {
+  await G.ref.child('meta/state').set('end');
+  const list = rankList(G.players);
+  const top = [list[1], list[0], list[2]];
+  $('podium').innerHTML = top.map((p, k) => {
+    const cls = ['p2', 'p1', 'p3'][k], place = [2, 1, 3][k];
+    return p ? `<div class="${cls}"><div style="font-size:30px">${place}</div><div style="overflow-wrap:anywhere">${esc(p.name)}</div><div>${p.score || 0}</div></div>` : '<span></span>';
+  }).join('');
+  const qs = G.quiz.questions;
+  $('eTable').innerHTML = `<thead><tr><th>O'rin</th><th>Ism</th><th>Ball</th><th>To'g'ri</th>${qs.map((_, i) => `<th>${i + 1}</th>`).join('')}</tr></thead><tbody>` +
+    list.map((p, k) => `<tr><td>${k + 1}</td><td>${esc(p.name)}</td><td>${p.score || 0}</td><td>${p.right || 0}/${qs.length}</td>${qs.map((_, i) => {
+      const a = G.history[i] && G.history[i][p.id];
+      return `<td class="${a ? (a.ok ? 'ok' : 'bad') : 'mute'}">${a ? (a.ok ? '✓' : '✗') : '—'}</td>`;
+    }).join('')}</tr>`).join('') + '</tbody>';
+  G.final = list;
+  showView('vEnd');
+  if (G.pRef) G.pRef.off();
+}
+function csv() {
+  const qs = G.quiz.questions, list = G.final || [];
+  const cell = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const rows = [['O\'rin', 'Ism', 'Ball', 'To\'g\'ri javoblar', ...qs.map((_, i) => (i + 1) + '-savol')]];
+  list.forEach((p, k) => rows.push([k + 1, p.name, p.score || 0, p.right || 0, ...qs.map((_, i) => {
+    const a = G.history[i] && G.history[i][p.id];
+    return a ? `${LETTERS[a.a] || '?'} ${a.ok ? 'to\'g\'ri' : 'xato'} (${(a.el / 1000).toFixed(1)}s)` : 'javob yo\'q';
+  })]));
+  return rows.map(r => r.map(cell).join(',')).join('\n');
+}
+$('bCsv').onclick = () => {
+  const blob = new Blob(['\ufeff' + csv()], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (G.quiz.title || 'natija').replace(/[^\p{L}\p{N} _-]/gu, '') + ' natijalar.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+};
+$('bCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(csv().replace(/","/g, '\t').replace(/^"|"$/gm, '')); toast('Nusxalandi — Excel\'ga qo\'yishingiz mumkin'); }
+  catch (e) { toast('Nusxalab bo\'lmadi'); }
+};
+$('bHome').onclick = async () => { await endCleanup(false); renderList(); showView('vList'); };
+async function endCleanup(remove) {
+  if (!G) return;
+  clearInterval(G.tick);
+  if (G.ansRef) G.ansRef.off();
+  if (G.pRef) G.pRef.off();
+  if (remove) { try { await G.ref.update({ meta: null, cur: null, players: null }); } catch (e) {} }
+  G = null;
+}
+window.addEventListener('beforeunload', e => { if (G && G.qi >= 0 && !G.final) { e.preventDefault(); e.returnValue = ''; } });
+
+if (online) { renderList(); showView('vList'); } else showView('vSetup');
+}
+</script>
+</body>
+</html>
