@@ -36,6 +36,12 @@
   </div>
   <p class="mute">Testni tanlang va "Boshlash"ni bosing. O'quvchilar telefonda PIN kod bilan kiradi.</p>
   <div id="list" style="display:grid;gap:12px"></div>
+  <div id="builtBox" hidden style="margin-top:34px">
+    <h2 id="builtTitle">Tayyor testlar</h2>
+    <p class="mute" style="margin-top:0">Har bir dars uchun tayyor test, har savolga 30 soniya. "Nusxa olish" bilan o'zingizning testlaringizga qo'shib, tahrirlashingiz mumkin.</p>
+    <input id="builtSearch" type="search" placeholder="Qidirish: dars raqami yoki mavzu nomi" aria-label="Tayyor testlarni qidirish" style="margin-bottom:12px">
+    <div id="builtList" style="display:grid;gap:10px"></div>
+  </div>
   <div id="importBox" class="card" hidden style="margin-top:16px">
     <h3>Testni import qilish</h3>
     <p class="small mute">Avval "Eksport" orqali nusxalangan matnni shu yerga qo'ying.</p>
@@ -165,6 +171,41 @@ function renderList() {
       </div>
     </div>`).join('') : '<p class="mute">Hali test yo\'q. "+ Yangi test" tugmasini bosing.</p>';
 }
+/* ---------- tayyor testlar ---------- */
+let BUILT = [];
+fetch('tests/ukm3.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(d => {
+  if (!d || !Array.isArray(d.tests)) return;
+  BUILT = d.tests;
+  $('builtTitle').textContent = d.module || 'Tayyor testlar';
+  $('builtBox').hidden = false; renderBuilt();
+}).catch(() => {});
+function renderBuilt() {
+  const q = $('builtSearch').value.trim().toLowerCase();
+  const rows = BUILT.map((t, i) => ({ t, i })).filter(({ t }) => !q || String(t.n) === q || (t.n + ' ' + t.title).toLowerCase().includes(q));
+  $('builtList').innerHTML = rows.map(({ t, i }) => `
+    <div class="card row" style="justify-content:space-between;padding:14px 16px">
+      <div style="flex:1 1 260px"><div style="font-weight:800">${esc(t.n)}-dars${t.kind === 'A' ? ' <span class="mute small">(amaliy)</span>' : ''}</div>
+      <div>${esc(t.title)}</div><div class="mute small">${t.questions.length} ta savol</div></div>
+      <div class="row">
+        <button data-b="copy" data-i="${i}" class="ghost">Nusxa olish</button>
+        <button data-b="play" data-i="${i}" class="pri">Boshlash ▶</button>
+      </div>
+    </div>`).join('') || '<p class="mute">Hech narsa topilmadi.</p>';
+}
+$('builtSearch').addEventListener('input', renderBuilt);
+$('builtList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-b]'); if (!b) return;
+  const t = BUILT[+b.dataset.i]; if (!t) return;
+  const quiz = { id: 'ukm3-' + t.n, title: `${t.n}-dars. ${t.title}`, questions: t.questions };
+  if (b.dataset.b === 'copy') {
+    quizzes.push(JSON.parse(JSON.stringify({ ...quiz, id: 'q' + Date.now() }))); saveQ(); renderList();
+    toast('"Mening testlarim"ga qo\'shildi'); window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else {
+    if (!online) { toast('Avval Firebase ulanishi kerak'); return; }
+    unlockAudio(); createGame(quiz);
+  }
+});
+
 $('list').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   const i = +b.dataset.i, q = quizzes[i];
